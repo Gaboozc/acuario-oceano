@@ -4,16 +4,19 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App.jsx'
 import { InventoryProvider } from './context/InventoryContext.jsx'
 import { CartProvider } from './context/CartContext.jsx'
+import { CategoryProvider } from './context/CategoryContext.jsx'
 import './index.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
-      <InventoryProvider>
-        <CartProvider>
-          <App />
-        </CartProvider>
-      </InventoryProvider>
+      <CategoryProvider>
+        <InventoryProvider>
+          <CartProvider>
+            <App />
+          </CartProvider>
+        </InventoryProvider>
+      </CategoryProvider>
     </BrowserRouter>
   </React.StrictMode>,
 )

@@ -1,6 +1,12 @@
-import { categories, careLevels } from '../../data/products'
+import { careLevels } from '../../data/products'
+import { useCategories } from '../../context/CategoryContext'
 
 export default function FilterBar({ filters, setFilters }) {
+  const { categories: dynamicCats } = useCategories()
+  const categories = [
+    { id: 'todos', label: 'Todos', icon: '🐾' },
+    ...dynamicCats.filter(c => c.enabled),
+  ]
   const handlePriceChange = (field, value) => {
     setFilters(prev => ({ ...prev, [field]: value === '' ? '' : Number(value) }))
   }

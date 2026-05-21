@@ -1,13 +1,12 @@
 import { useState, useMemo } from 'react'
 import { useInventory } from '../context/InventoryContext'
-import { categories } from '../data/products'
+import { useCategories } from '../context/CategoryContext'
 
 const ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD || 'admin123'
 const SESSION_KEY = 'admin_auth'
 
 const careLevels = ['fácil', 'medio', 'difícil']
 const badges = ['', 'Nuevo', 'Oferta', 'Stock limitado']
-const categoryOptions = categories.filter(c => c.id !== 'todos')
 
 const emptyProduct = {
   name: '',
@@ -18,6 +17,13 @@ const emptyProduct = {
   badge: '',
   image: '',
   description: '',
+}
+
+const emptyCategory = {
+  label: '',
+  icon: '',
+  description: '',
+  image: '',
 }
 
 // ─── Login ───────────────────────────────────────────────────────────────────
@@ -70,8 +76,9 @@ function LoginScreen({ onLogin }) {
 }
 
 // ─── Modal de producto ────────────────────────────────────────────────────────
-function ProductModal({ product, onSave, onClose }) {
-  const [form, setForm] = useState(product || emptyProduct)
+function ProductModal({ product, categories, onSave, onClose }) {
+  const categoryOptions = categories.filter(c => c.enabled !== false)
+  const [form, setForm] = useState(product || { ...emptyProduct, category: categoryOptions[0]?.id || 'peces' })
   const isNew = !product
 
   const set = (field, value) => setForm(prev => ({ ...prev, [field]: value }))
@@ -100,7 +107,6 @@ function ProductModal({ product, onSave, onClose }) {
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Nombre */}
             <div className="sm:col-span-2">
               <label className="block text-xs text-gray-400 mb-1.5">Nombre del producto *</label>
               <input required value={form.name} onChange={e => set('name', e.target.value)}
@@ -108,7 +114,6 @@ function ProductModal({ product, onSave, onClose }) {
                 className="w-full bg-deep-900 border border-ocean-900/30 rounded-xl px-3 py-2.5 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-ocean-500 transition-colors" />
             </div>
 
-            {/* Categoría */}
             <div>
               <label className="block text-xs text-gray-400 mb-1.5">Categoría *</label>
               <select required value={form.category} onChange={e => set('category', e.target.value)}
@@ -117,7 +122,6 @@ function ProductModal({ product, onSave, onClose }) {
               </select>
             </div>
 
-            {/* Nivel de cuidado */}
             <div>
               <label className="block text-xs text-gray-400 mb-1.5">Nivel de cuidado *</label>
               <select value={form.careLevel} onChange={e => set('careLevel', e.target.value)}
@@ -126,7 +130,6 @@ function ProductModal({ product, onSave, onClose }) {
               </select>
             </div>
 
-            {/* Precio */}
             <div>
               <label className="block text-xs text-gray-400 mb-1.5">Precio (MXN) *</label>
               <div className="relative">
@@ -137,7 +140,6 @@ function ProductModal({ product, onSave, onClose }) {
               </div>
             </div>
 
-            {/* Stock */}
             <div>
               <label className="block text-xs text-gray-400 mb-1.5">Stock disponible *</label>
               <input required type="number" min="0" value={form.stock} onChange={e => set('stock', e.target.value)}
@@ -145,7 +147,6 @@ function ProductModal({ product, onSave, onClose }) {
                 className="w-full bg-deep-900 border border-ocean-900/30 rounded-xl px-3 py-2.5 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-ocean-500 transition-colors" />
             </div>
 
-            {/* Badge */}
             <div>
               <label className="block text-xs text-gray-400 mb-1.5">Badge</label>
               <select value={form.badge || ''} onChange={e => set('badge', e.target.value)}
@@ -154,7 +155,6 @@ function ProductModal({ product, onSave, onClose }) {
               </select>
             </div>
 
-            {/* Imagen */}
             <div className="sm:col-span-2">
               <label className="block text-xs text-gray-400 mb-1.5">URL de imagen</label>
               <input type="url" value={form.image} onChange={e => set('image', e.target.value)}
@@ -165,7 +165,6 @@ function ProductModal({ product, onSave, onClose }) {
               )}
             </div>
 
-            {/* Descripción */}
             <div className="sm:col-span-2">
               <label className="block text-xs text-gray-400 mb-1.5">Descripción corta</label>
               <textarea rows={3} value={form.description} onChange={e => set('description', e.target.value)}
@@ -175,9 +174,7 @@ function ProductModal({ product, onSave, onClose }) {
           </div>
 
           <div className="flex gap-3 pt-2">
-            <button type="button" onClick={onClose} className="flex-1 btn-outline py-2.5 text-sm">
-              Cancelar
-            </button>
+            <button type="button" onClick={onClose} className="flex-1 btn-outline py-2.5 text-sm">Cancelar</button>
             <button type="submit" className="flex-1 btn-primary py-2.5 text-sm">
               {isNew ? 'Agregar producto' : 'Guardar cambios'}
             </button>
@@ -188,20 +185,228 @@ function ProductModal({ product, onSave, onClose }) {
   )
 }
 
-// ─── Panel principal ──────────────────────────────────────────────────────────
-function AdminPanel({ onLogout }) {
+// ─── Modal de categoría ───────────────────────────────────────────────────────
+function CategoryModal({ category, onSave, onClose }) {
+  const [form, setForm] = useState(category || emptyCategory)
+  const isNew = !category
+
+  const set = (field, value) => setForm(prev => ({ ...prev, [field]: value }))
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    onSave(form)
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div className="bg-deep-800 border border-ocean-700/40 rounded-2xl w-full max-w-lg animate-fade-in">
+        <div className="flex items-center justify-between p-5 border-b border-ocean-900/40">
+          <h2 className="text-lg font-bold text-white">{isNew ? '+ Nueva categoría' : 'Editar categoría'}</h2>
+          <button onClick={onClose} className="p-2 text-gray-400 hover:text-white transition-colors rounded-lg hover:bg-ocean-900/30">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2">
+              <label className="block text-xs text-gray-400 mb-1.5">Nombre de la categoría *</label>
+              <input required value={form.label} onChange={e => set('label', e.target.value)}
+                placeholder="ej. Reptiles"
+                className="w-full bg-deep-900 border border-ocean-900/30 rounded-xl px-3 py-2.5 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-ocean-500 transition-colors" />
+            </div>
+
+            <div>
+              <label className="block text-xs text-gray-400 mb-1.5">Ícono (emoji) *</label>
+              <input required value={form.icon} onChange={e => set('icon', e.target.value)}
+                placeholder="ej. 🦎"
+                className="w-full bg-deep-900 border border-ocean-900/30 rounded-xl px-3 py-2.5 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-ocean-500 transition-colors" />
+            </div>
+
+            <div>
+              <label className="block text-xs text-gray-400 mb-1.5">URL de imagen de portada</label>
+              <input type="url" value={form.image || ''} onChange={e => set('image', e.target.value)}
+                placeholder="https://images.unsplash.com/..."
+                className="w-full bg-deep-900 border border-ocean-900/30 rounded-xl px-3 py-2.5 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-ocean-500 transition-colors" />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs text-gray-400 mb-1.5">Descripción</label>
+              <textarea rows={2} value={form.description || ''} onChange={e => set('description', e.target.value)}
+                placeholder="Breve descripción de la categoría..."
+                className="w-full bg-deep-900 border border-ocean-900/30 rounded-xl px-3 py-2.5 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-ocean-500 transition-colors resize-none" />
+            </div>
+          </div>
+
+          <div className="flex gap-3 pt-2">
+            <button type="button" onClick={onClose} className="flex-1 btn-outline py-2.5 text-sm">Cancelar</button>
+            <button type="submit" className="flex-1 btn-primary py-2.5 text-sm">
+              {isNew ? 'Crear categoría' : 'Guardar cambios'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+// ─── Toggle switch ────────────────────────────────────────────────────────────
+function ToggleSwitch({ enabled, onChange }) {
+  return (
+    <button
+      type="button"
+      onClick={onChange}
+      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
+        enabled ? 'bg-ocean-600' : 'bg-deep-700'
+      }`}
+    >
+      <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+        enabled ? 'translate-x-6' : 'translate-x-1'
+      }`} />
+    </button>
+  )
+}
+
+// ─── Tab: Categorías ──────────────────────────────────────────────────────────
+function CategoriesTab({ showToast, onFilterInventory }) {
+  const { categories, toggleCategory, addCategory, removeCategory, updateCategory } = useCategories()
+  const { products } = useInventory()
+  const [editingCat, setEditingCat] = useState(null) // null | false | category
+  const [confirmDeleteCat, setConfirmDeleteCat] = useState(null)
+
+  const handleSave = (data) => {
+    if (editingCat && editingCat.id) {
+      updateCategory(editingCat.id, data)
+      showToast('Categoría actualizada')
+    } else {
+      addCategory(data)
+      showToast('Categoría creada')
+    }
+    setEditingCat(null)
+  }
+
+  const handleDelete = (id) => {
+    removeCategory(id)
+    showToast('Categoría eliminada')
+    setConfirmDeleteCat(null)
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h2 className="text-white font-bold text-lg">Categorías</h2>
+          <p className="text-gray-500 text-sm">Activá o desactivá categorías para controlar qué se muestra en el catálogo</p>
+        </div>
+        <button
+          onClick={() => setEditingCat(false)}
+          className="flex items-center gap-2 bg-ocean-700 hover:bg-ocean-600 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors whitespace-nowrap"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+          </svg>
+          Nueva categoría
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+        {categories.map(cat => {
+          const count = products.filter(p => p.category === cat.id).length
+          return (
+            <div
+              key={cat.id}
+              className={`bg-deep-800 border rounded-2xl overflow-hidden transition-all ${
+                cat.enabled ? 'border-ocean-700/40' : 'border-ocean-900/20 opacity-60'
+              }`}
+            >
+              {cat.image && (
+                <div className="relative h-28 overflow-hidden">
+                  <img src={cat.image} alt={cat.label} className="w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-deep-900/80 to-transparent" />
+                </div>
+              )}
+              <div className="p-4">
+                <div className="flex items-start justify-between gap-3 mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-2xl">{cat.icon}</span>
+                    <div>
+                      <h3 className="text-white font-semibold text-sm">{cat.label}</h3>
+                      <p className="text-gray-500 text-xs">{count} producto{count !== 1 ? 's' : ''}</p>
+                    </div>
+                  </div>
+                  <ToggleSwitch enabled={cat.enabled} onChange={() => toggleCategory(cat.id)} />
+                </div>
+
+                {cat.description && (
+                  <p className="text-gray-400 text-xs mb-3 line-clamp-2">{cat.description}</p>
+                )}
+
+                <div className="flex items-center gap-2 pt-2 border-t border-ocean-900/20">
+                  <button
+                    onClick={() => onFilterInventory(cat.id)}
+                    className="flex-1 text-xs text-ocean-400 hover:text-ocean-300 transition-colors py-1.5 hover:bg-ocean-900/20 rounded-lg"
+                  >
+                    Ver inventario
+                  </button>
+                  <button
+                    onClick={() => setEditingCat(cat)}
+                    className="p-1.5 text-gray-400 hover:text-ocean-400 transition-colors rounded-lg hover:bg-ocean-900/20"
+                    title="Editar"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                  </button>
+                  <button
+                    onClick={() => setConfirmDeleteCat(cat.id)}
+                    className="p-1.5 text-gray-400 hover:text-red-400 transition-colors rounded-lg hover:bg-red-900/20"
+                    title="Eliminar"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      {editingCat !== null && (
+        <CategoryModal
+          category={editingCat || null}
+          onSave={handleSave}
+          onClose={() => setEditingCat(null)}
+        />
+      )}
+
+      {confirmDeleteCat && (
+        <ConfirmDialog
+          message="¿Eliminar esta categoría? Los productos de esta categoría seguirán existiendo pero no serán visibles en el catálogo."
+          confirmLabel="Sí, eliminar"
+          confirmClass="bg-red-700 hover:bg-red-600"
+          onConfirm={() => handleDelete(confirmDeleteCat)}
+          onCancel={() => setConfirmDeleteCat(null)}
+        />
+      )}
+    </div>
+  )
+}
+
+// ─── Tab: Inventario ──────────────────────────────────────────────────────────
+function InventoryTab({ showToast, initialFilterCat }) {
   const { products, updateProduct, addProduct, deleteProduct, resetToDefault } = useInventory()
+  const { categories } = useCategories()
   const [search, setSearch] = useState('')
-  const [filterCat, setFilterCat] = useState('todos')
-  const [editingProduct, setEditingProduct] = useState(null) // null | false | product
+  const [filterCat, setFilterCat] = useState(initialFilterCat || 'todos')
+  const [editingProduct, setEditingProduct] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(null)
   const [confirmReset, setConfirmReset] = useState(false)
-  const [toast, setToast] = useState(null)
 
-  const showToast = (msg, type = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
-  }
+  const categoryOptions = categories
 
   const filtered = useMemo(() => products.filter(p => {
     const matchCat = filterCat === 'todos' || p.category === filterCat
@@ -209,7 +414,6 @@ function AdminPanel({ onLogout }) {
     return matchCat && matchSearch
   }), [products, filterCat, search])
 
-  // Stats
   const stats = useMemo(() => ({
     total: products.length,
     lowStock: products.filter(p => p.stock > 0 && p.stock <= 3).length,
@@ -259,113 +463,75 @@ function AdminPanel({ onLogout }) {
   }
 
   return (
-    <div className="min-h-screen bg-deep-950">
-      {/* Toast */}
-      {toast && (
-        <div className={`fixed top-4 right-4 z-50 px-5 py-3 rounded-xl text-sm font-medium shadow-lg animate-fade-in ${
-          toast.type === 'error' ? 'bg-red-900 text-red-200' : 'bg-aqua-800 text-aqua-100'
-        }`}>
-          {toast.msg}
-        </div>
-      )}
-
-      {/* Header */}
-      <header className="bg-deep-900 border-b border-ocean-900/40 sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="text-xl">🐠</span>
-            <div>
-              <span className="text-white font-bold text-sm">Panel Admin</span>
-              <span className="text-ocean-500 text-xs ml-2">Inventario</span>
+    <div>
+      {/* Stats */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        {[
+          { label: 'Total productos', value: stats.total, icon: '📦', color: 'text-ocean-400' },
+          { label: 'Stock bajo (≤3)', value: stats.lowStock, icon: '⚠️', color: 'text-yellow-400' },
+          { label: 'Sin stock', value: stats.outOfStock, icon: '🚫', color: 'text-red-400' },
+          { label: 'Valor inventario', value: `$${stats.totalValue.toLocaleString('es-MX')}`, icon: '💰', color: 'text-aqua-400' },
+        ].map(s => (
+          <div key={s.label} className="bg-deep-800 border border-ocean-900/30 rounded-2xl p-4">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs text-gray-500">{s.label}</span>
+              <span>{s.icon}</span>
             </div>
+            <div className={`text-2xl font-bold ${s.color}`}>{s.value}</div>
           </div>
-          <div className="flex items-center gap-3">
-            <a href="/" target="_blank" rel="noopener noreferrer"
-              className="text-xs text-gray-400 hover:text-ocean-400 transition-colors flex items-center gap-1">
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-              </svg>
-              Ver tienda
-            </a>
-            <button onClick={onLogout}
-              className="text-xs text-gray-500 hover:text-red-400 transition-colors flex items-center gap-1">
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-              </svg>
-              Salir
-            </button>
-          </div>
-        </div>
-      </header>
+        ))}
+      </div>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          {[
-            { label: 'Total productos', value: stats.total, icon: '📦', color: 'text-ocean-400' },
-            { label: 'Stock bajo (≤3)', value: stats.lowStock, icon: '⚠️', color: 'text-yellow-400' },
-            { label: 'Sin stock', value: stats.outOfStock, icon: '🚫', color: 'text-red-400' },
-            { label: 'Valor inventario', value: `$${stats.totalValue.toLocaleString('es-MX')}`, icon: '💰', color: 'text-aqua-400' },
-          ].map(s => (
-            <div key={s.label} className="bg-deep-800 border border-ocean-900/30 rounded-2xl p-4">
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-xs text-gray-500">{s.label}</span>
-                <span>{s.icon}</span>
-              </div>
-              <div className={`text-2xl font-bold ${s.color}`}>{s.value}</div>
-            </div>
-          ))}
+      {/* Toolbar */}
+      <div className="flex flex-col sm:flex-row gap-3 mb-5">
+        <div className="relative flex-1">
+          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input type="text" placeholder="Buscar producto..." value={search} onChange={e => setSearch(e.target.value)}
+            className="w-full bg-deep-800 border border-ocean-900/30 rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-ocean-500 transition-colors" />
         </div>
 
-        {/* Toolbar */}
-        <div className="flex flex-col sm:flex-row gap-3 mb-5">
-          <div className="relative flex-1">
-            <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input type="text" placeholder="Buscar producto..." value={search} onChange={e => setSearch(e.target.value)}
-              className="w-full bg-deep-800 border border-ocean-900/30 rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-ocean-500 transition-colors" />
-          </div>
+        <select value={filterCat} onChange={e => setFilterCat(e.target.value)}
+          className="bg-deep-800 border border-ocean-900/30 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-ocean-500 transition-colors">
+          <option value="todos">Todas las categorías</option>
+          {categoryOptions.map(c => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
+        </select>
 
-          <select value={filterCat} onChange={e => setFilterCat(e.target.value)}
-            className="bg-deep-800 border border-ocean-900/30 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-ocean-500 transition-colors">
-            <option value="todos">Todas las categorías</option>
-            {categoryOptions.map(c => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
-          </select>
+        <button onClick={() => setEditingProduct(false)}
+          className="flex items-center gap-2 bg-ocean-700 hover:bg-ocean-600 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors whitespace-nowrap">
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+          </svg>
+          Nuevo producto
+        </button>
+      </div>
 
-          <button onClick={() => setEditingProduct(false)}
-            className="flex items-center gap-2 bg-ocean-700 hover:bg-ocean-600 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors whitespace-nowrap">
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
-            Nuevo producto
-          </button>
-        </div>
-
-        {/* Table */}
-        <div className="bg-deep-800 border border-ocean-900/30 rounded-2xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-ocean-900/40 text-xs text-gray-500 uppercase tracking-wider">
-                  <th className="text-left px-4 py-3 font-medium">Producto</th>
-                  <th className="text-left px-4 py-3 font-medium hidden md:table-cell">Categoría</th>
-                  <th className="text-right px-4 py-3 font-medium">Precio</th>
-                  <th className="text-center px-4 py-3 font-medium">Stock</th>
-                  <th className="text-center px-4 py-3 font-medium hidden lg:table-cell">Nivel</th>
-                  <th className="text-center px-4 py-3 font-medium hidden lg:table-cell">Badge</th>
-                  <th className="text-center px-4 py-3 font-medium">Acciones</th>
+      {/* Table */}
+      <div className="bg-deep-800 border border-ocean-900/30 rounded-2xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-ocean-900/40 text-xs text-gray-500 uppercase tracking-wider">
+                <th className="text-left px-4 py-3 font-medium">Producto</th>
+                <th className="text-left px-4 py-3 font-medium hidden md:table-cell">Categoría</th>
+                <th className="text-right px-4 py-3 font-medium">Precio</th>
+                <th className="text-center px-4 py-3 font-medium">Stock</th>
+                <th className="text-center px-4 py-3 font-medium hidden lg:table-cell">Nivel</th>
+                <th className="text-center px-4 py-3 font-medium hidden lg:table-cell">Badge</th>
+                <th className="text-center px-4 py-3 font-medium">Acciones</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-ocean-900/20">
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="text-center py-12 text-gray-500">No hay productos con esos filtros</td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-ocean-900/20">
-                {filtered.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="text-center py-12 text-gray-500">No hay productos con esos filtros</td>
-                  </tr>
-                )}
-                {filtered.map(p => (
+              )}
+              {filtered.map(p => {
+                const cat = categoryOptions.find(c => c.id === p.category)
+                return (
                   <tr key={p.id} className="hover:bg-ocean-900/10 transition-colors group">
-                    {/* Nombre + imagen */}
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         {p.image
@@ -376,14 +542,10 @@ function AdminPanel({ onLogout }) {
                       </div>
                     </td>
 
-                    {/* Categoría */}
                     <td className="px-4 py-3 hidden md:table-cell">
-                      <span className="text-gray-400 text-xs">
-                        {categoryOptions.find(c => c.id === p.category)?.icon} {categoryOptions.find(c => c.id === p.category)?.label}
-                      </span>
+                      <span className="text-gray-400 text-xs">{cat?.icon} {cat?.label}</span>
                     </td>
 
-                    {/* Precio inline editable */}
                     <td className="px-4 py-3 text-right">
                       <InlineEdit
                         value={p.price}
@@ -393,7 +555,6 @@ function AdminPanel({ onLogout }) {
                       />
                     </td>
 
-                    {/* Stock inline editable */}
                     <td className="px-4 py-3 text-center">
                       <InlineEdit
                         value={p.stock}
@@ -407,14 +568,12 @@ function AdminPanel({ onLogout }) {
                       />
                     </td>
 
-                    {/* Nivel */}
                     <td className="px-4 py-3 text-center hidden lg:table-cell">
                       <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${careLevelColor[p.careLevel] || ''}`}>
                         {p.careLevel}
                       </span>
                     </td>
 
-                    {/* Badge */}
                     <td className="px-4 py-3 text-center hidden lg:table-cell">
                       {p.badge
                         ? <span className="text-xs bg-ocean-800 text-ocean-300 px-2 py-0.5 rounded-full">{p.badge}</span>
@@ -422,7 +581,6 @@ function AdminPanel({ onLogout }) {
                       }
                     </td>
 
-                    {/* Acciones */}
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-center gap-2">
                         <button onClick={() => setEditingProduct(p)}
@@ -442,31 +600,30 @@ function AdminPanel({ onLogout }) {
                       </div>
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="px-4 py-3 border-t border-ocean-900/20 flex items-center justify-between">
-            <span className="text-xs text-gray-500">{filtered.length} producto{filtered.length !== 1 ? 's' : ''} mostrado{filtered.length !== 1 ? 's' : ''}</span>
-            <button onClick={() => setConfirmReset(true)}
-              className="text-xs text-gray-600 hover:text-red-400 transition-colors">
-              Restaurar inventario original
-            </button>
-          </div>
+                )
+              })}
+            </tbody>
+          </table>
         </div>
-      </main>
 
-      {/* Modal editar/crear */}
+        <div className="px-4 py-3 border-t border-ocean-900/20 flex items-center justify-between">
+          <span className="text-xs text-gray-500">{filtered.length} producto{filtered.length !== 1 ? 's' : ''} mostrado{filtered.length !== 1 ? 's' : ''}</span>
+          <button onClick={() => setConfirmReset(true)}
+            className="text-xs text-gray-600 hover:text-red-400 transition-colors">
+            Restaurar inventario original
+          </button>
+        </div>
+      </div>
+
       {(editingProduct !== null) && (
         <ProductModal
           product={editingProduct || null}
+          categories={categoryOptions}
           onSave={handleSave}
           onClose={() => setEditingProduct(null)}
         />
       )}
 
-      {/* Confirm delete */}
       {confirmDelete && (
         <ConfirmDialog
           message="¿Eliminar este producto? Esta acción no se puede deshacer."
@@ -477,7 +634,6 @@ function AdminPanel({ onLogout }) {
         />
       )}
 
-      {/* Confirm reset */}
       {confirmReset && (
         <ConfirmDialog
           message="¿Restaurar el inventario original? Se perderán todos los cambios que hayas hecho desde el panel."
@@ -491,7 +647,105 @@ function AdminPanel({ onLogout }) {
   )
 }
 
-// ─── Edición inline de celda ──────────────────────────────────────────────────
+// ─── Panel principal ──────────────────────────────────────────────────────────
+function AdminPanel({ onLogout }) {
+  const [activeTab, setActiveTab] = useState('inventario')
+  const [inventoryFilterCat, setInventoryFilterCat] = useState('todos')
+  const [toast, setToast] = useState(null)
+
+  const showToast = (msg, type = 'success') => {
+    setToast({ msg, type })
+    setTimeout(() => setToast(null), 3000)
+  }
+
+  const handleFilterInventory = (catId) => {
+    setInventoryFilterCat(catId)
+    setActiveTab('inventario')
+  }
+
+  const tabs = [
+    { id: 'inventario', label: 'Inventario', icon: '📦' },
+    { id: 'categorias', label: 'Categorías', icon: '🗂️' },
+  ]
+
+  return (
+    <div className="min-h-screen bg-deep-950">
+      {toast && (
+        <div className={`fixed top-4 right-4 z-50 px-5 py-3 rounded-xl text-sm font-medium shadow-lg animate-fade-in ${
+          toast.type === 'error' ? 'bg-red-900 text-red-200' : 'bg-aqua-800 text-aqua-100'
+        }`}>
+          {toast.msg}
+        </div>
+      )}
+
+      <header className="bg-deep-900 border-b border-ocean-900/40 sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <span className="text-xl">🐠</span>
+            <div>
+              <span className="text-white font-bold text-sm">Panel Admin</span>
+              <span className="text-ocean-500 text-xs ml-2">Acuario Oceano</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <a href="/" target="_blank" rel="noopener noreferrer"
+              className="text-xs text-gray-400 hover:text-ocean-400 transition-colors flex items-center gap-1">
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              </svg>
+              Ver tienda
+            </a>
+            <button onClick={onLogout}
+              className="text-xs text-gray-500 hover:text-red-400 transition-colors flex items-center gap-1">
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+              </svg>
+              Salir
+            </button>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex gap-1">
+            {tabs.map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+                  activeTab === tab.id
+                    ? 'border-ocean-500 text-ocean-400'
+                    : 'border-transparent text-gray-500 hover:text-gray-300'
+                }`}
+              >
+                <span>{tab.icon}</span>
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {activeTab === 'inventario' && (
+          <InventoryTab
+            key={inventoryFilterCat}
+            showToast={showToast}
+            initialFilterCat={inventoryFilterCat}
+          />
+        )}
+        {activeTab === 'categorias' && (
+          <CategoriesTab
+            showToast={showToast}
+            onFilterInventory={handleFilterInventory}
+          />
+        )}
+      </main>
+    </div>
+  )
+}
+
+// ─── Edición inline ───────────────────────────────────────────────────────────
 function InlineEdit({ value, type, format, onSave }) {
   const [editing, setEditing] = useState(false)
   const [val, setVal] = useState(value)
@@ -540,7 +794,7 @@ function ConfirmDialog({ message, confirmLabel, confirmClass, onConfirm, onCance
   )
 }
 
-// ─── Export: decides login vs panel ──────────────────────────────────────────
+// ─── Export ───────────────────────────────────────────────────────────────────
 export default function Admin() {
   const [authed, setAuthed] = useState(() => sessionStorage.getItem(SESSION_KEY) === '1')
 

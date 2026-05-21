@@ -1,11 +1,14 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useInventory } from '../context/InventoryContext'
+import { useCategories } from '../context/CategoryContext'
 import FilterBar from '../components/catalog/FilterBar'
 import ProductGrid from '../components/catalog/ProductGrid'
 
 export default function Catalog() {
   const { products, loading, error } = useInventory()
+  const { categories } = useCategories()
+  const enabledCategoryIds = useMemo(() => new Set(categories.filter(c => c.enabled).map(c => c.id)), [categories])
   const [searchParams] = useSearchParams()
   const [filters, setFilters] = useState({
     category: searchParams.get('categoria') || 'todos',
@@ -22,6 +25,7 @@ export default function Catalog() {
 
   const filtered = useMemo(() => {
     return products.filter(p => {
+      if (!enabledCategoryIds.has(p.category)) return false
       if (filters.category !== 'todos' && p.category !== filters.category) return false
       if (filters.careLevel !== 'todos' && p.careLevel !== filters.careLevel) return false
       if (filters.minPrice !== '' && p.price < Number(filters.minPrice)) return false
@@ -29,7 +33,7 @@ export default function Catalog() {
       if (search && !p.name.toLowerCase().includes(search.toLowerCase())) return false
       return true
     })
-  }, [filters, search])
+  }, [filters, search, enabledCategoryIds])
 
   if (loading) {
     return (
